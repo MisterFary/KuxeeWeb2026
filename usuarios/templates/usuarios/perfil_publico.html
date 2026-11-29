@@ -59,8 +59,6 @@
     .doc-public-meta { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
 
     .btn-ver-archivo-publico { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 14px; border-radius: 8px; font-size: 0.88rem; font-weight: 700; text-decoration: none; transition: background 0.2s; box-sizing: border-box; width: 100%; border: none; cursor: pointer; }
-    .btn-ver-archivo-publico.green { background: #16a34a; color: white; }
-    .btn-ver-archivo-publico.green:hover { background: #15803d; }
     .btn-ver-archivo-publico.blue { background: var(--kuxee-blue); color: white; }
     .btn-ver-archivo-publico.blue:hover { background: #2563eb; }
 
@@ -218,11 +216,11 @@
         </div>
     </div>
 
-    <!-- DOCUMENTACIÓN Y CERTIFICADOS VISIBLES PARA TODOS (SOLO LECTURA EN MODAL) -->
+    <!-- CERTIFICADOS Y VERIFICACIÓN -->
     <div class="docs-public-section">
         <div class="docs-public-header">
             <h2 class="docs-public-title">
-                <i class="fas fa-shield-alt" style="color: var(--kuxee-blue);"></i> Documentación y Certificados
+                <i class="fas fa-shield-alt" style="color: var(--kuxee-blue);"></i> Certificados y Verificación
             </h2>
             <span style="font-size: 0.85rem; color: #64748b;">
                 <i class="fas fa-lock"></i> Vista protegida de solo lectura
@@ -230,26 +228,21 @@
         </div>
 
         <div class="docs-public-grid">
-            <!-- Papel de Antecedentes -->
+            <!-- Papel de Antecedentes (Solo estado informativo; revisión exclusiva en Panel Admin) -->
             {% if perfil.papel_antecedentes %}
                 <div class="doc-public-card antecedentes-ok">
                     <div class="doc-public-top">
                         <div class="doc-icon-box green">
-                            <i class="fas fa-file-contract"></i>
+                            <i class="fas fa-user-shield"></i>
                         </div>
                         <div class="doc-public-info">
-                            <span class="doc-public-badge" style="color: #15803d;">Verificación</span>
+                            <span class="doc-public-badge" style="color: #15803d;">Verificación Kuxee</span>
                             <div class="doc-public-name">Papel de Antecedentes</div>
                             <div class="doc-public-meta">
-                                Adjuntado {% if perfil.fecha_antecedentes %}el {{ perfil.fecha_antecedentes|date:"d/m/Y" }}{% endif %}
+                                Documento adjuntado y respaldado en Kuxee{% if perfil.fecha_antecedentes %} ({{ perfil.fecha_antecedentes|date:"d/m/Y" }}){% endif %}.
                             </div>
                         </div>
                     </div>
-                    <button type="button"
-                            class="btn-ver-archivo-publico green"
-                            onclick="abrirVisorDocumento('{% url 'ver_documento_protegido' 'antecedentes' perfil.id %}', 'Papel de Antecedentes - {{ maestro_user.first_name|default:maestro_user.username|escapejs }}')">
-                        <i class="fas fa-eye"></i> Ver Papel de Antecedentes
-                    </button>
                 </div>
             {% else %}
                 <div class="doc-public-card antecedentes-pendiente">
@@ -266,7 +259,7 @@
                 </div>
             {% endif %}
 
-            <!-- Certificados Profesionales -->
+            <!-- Certificados Profesionales (Públicos en modo solo lectura) -->
             {% for cert in certificados %}
                 <div class="doc-public-card">
                     <div class="doc-public-top">

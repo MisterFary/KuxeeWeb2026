@@ -47,7 +47,7 @@
 
     /* Tabla */
     .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 6px; border: 1px solid #f1f5f9; }
-    .table-container { max-height: 400px; overflow-y: auto; }
+    .table-container { max-height: 440px; overflow-y: auto; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
     thead { position: sticky; top: 0; background: #f8fafc; z-index: 10; }
     th { padding: 12px 15px; font-size: 0.85rem; color: #475569; text-transform: uppercase; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
@@ -62,6 +62,15 @@
     .select-plan { padding: 6px 8px; border-radius: 4px; border: 1px solid #cbd5e1; font-size: 0.85rem; outline: none; background: #f8fafc; font-weight: bold; }
     .btn-guardar-plan { background: #10b981; color: white; border: none; padding: 7px 12px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; font-weight: bold; transition: 0.2s; flex-shrink: 0; }
     .btn-guardar-plan:hover { background: #059669; }
+
+    /* Acciones de gestión de Maestros */
+    .maestro-acciones { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+    .btn-accion-admin { border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: opacity 0.2s; }
+    .btn-accion-admin:hover { opacity: 0.9; }
+    .btn-ver-antecedentes { background: #16a34a; color: white; }
+    .btn-enviar-correo { background: #2563eb; color: white; }
+    .btn-eliminar-cuenta { background: #dc2626; color: white; }
+    .badge-sin-antecedentes { background: #fef3c7; color: #b45309; padding: 5px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 
     /* Botones Reportes de Problemas */
     .reporte-acciones { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
@@ -95,7 +104,6 @@
         .dashboard-header h1 { font-size: 1.4rem; }
         .btn-volver { width: 100%; justify-content: center; }
         
-        /* En móvil mostramos 2 tarjetas KPI por fila para aprovechar el espacio, y 1 en pantallas muy chicas */
         .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .kpi-card { padding: 16px 14px; }
         .kpi-value { font-size: 1.5rem; }
@@ -105,12 +113,10 @@
         .panel-section { padding: 16px 14px; margin-bottom: 20px; }
         .section-title { font-size: 1.05rem; margin-bottom: 15px; }
         
-        /* Alturas optimizadas para gráficos en móvil */
         .chart-container.chart-lg { height: 260px; }
         .chart-container.chart-sm { height: 220px; }
-        .chart-container.chart-pie { height: 360px; } /* Más alto para acomodar la leyenda abajo */
+        .chart-container.chart-pie { height: 360px; }
 
-        /* Tablas más compactas en móvil */
         th, td { padding: 10px; font-size: 0.85rem; }
         
         .admin-modal-box { padding: 20px 15px; }
@@ -248,8 +254,8 @@
             </div>
         </div>
 
-        <!-- TABLA DE CONTROL MAESTROS -->
-        <div class="panel-section">
+        <!-- TABLA DE CONTROL MAESTROS (CON REVISIÓN DE ANTECEDENTES, CORREO Y ELIMINAR) -->
+        <div class="panel-section full-width-section">
             <h2 class="section-title">Control y Gestión de Maestros</h2>
             <div class="table-responsive">
                 <div class="table-container">
@@ -259,6 +265,7 @@
                                 <th>Maestro</th>
                                 <th>Estado Perfil</th>
                                 <th>Plan de Suscripción</th>
+                                <th>Antecedentes y Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -268,6 +275,7 @@
                                     <strong>{{ item.perfil.usuario.username }}</strong><br>
                                     <span style="font-size: 0.8rem; color: #64748b;">
                                         {% if item.perfil.usuario.first_name %}{{ item.perfil.usuario.first_name }} {{ item.perfil.usuario.last_name }}{% else %}Sin nombre real{% endif %}
+                                        {% if item.perfil.usuario.email %} · {{ item.perfil.usuario.email }}{% endif %}
                                     </span>
                                 </td>
                                 <td>
@@ -293,10 +301,43 @@
                                         </button>
                                     </form>
                                 </td>
+                                <td>
+                                    <div class="maestro-acciones">
+                                        <!-- 1. Revisar Papel de Antecedentes -->
+                                        {% if item.perfil.papel_antecedentes %}
+                                            <button type="button"
+                                                    class="btn-accion-admin btn-ver-antecedentes"
+                                                    onclick="abrirVisorAdmin('{% url 'ver_documento_protegido' 'antecedentes' item.perfil.id %}', 'Papel de Antecedentes - {{ item.perfil.usuario.first_name|default:item.perfil.usuario.username|escapejs }}')">
+                                                <i class="fas fa-file-shield"></i> Antecedentes
+                                            </button>
+                                        {% else %}
+                                            <span class="badge-sin-antecedentes">Sin antecedentes</span>
+                                        {% endif %}
+
+                                        <!-- 2. Enviar Correo al Maestro -->
+                                        <button type="button"
+                                                class="btn-accion-admin btn-enviar-correo"
+                                                onclick="abrirModalCorreoMaestro('{{ item.perfil.id }}', '{{ item.perfil.usuario.first_name|default:item.perfil.usuario.username|escapejs }}', '{{ item.perfil.usuario.email|escapejs }}')">
+                                            <i class="fas fa-envelope"></i> Correo
+                                        </button>
+
+                                        <!-- 3. Eliminar Cuenta del Maestro -->
+                                        <form method="POST" id="form-eliminar-maestro-{{ item.perfil.id }}" style="margin: 0;">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="eliminar_cuenta_maestro" value="1">
+                                            <input type="hidden" name="maestro_id" value="{{ item.perfil.id }}">
+                                            <button type="button"
+                                                    class="btn-accion-admin btn-eliminar-cuenta"
+                                                    onclick="confirmarEliminarMaestro('{{ item.perfil.id }}', '{{ item.perfil.usuario.username|escapejs }}')">
+                                                <i class="fas fa-trash-alt"></i> Eliminar
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="3" style="text-align: center; padding: 20px;">No hay maestros registrados aún.</td>
+                                <td colspan="4" style="text-align: center; padding: 20px;">No hay maestros registrados aún.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -306,7 +347,7 @@
         </div>
         
         <!-- TABLA DE CONTROL CLIENTES -->
-        <div class="panel-section">
+        <div class="panel-section full-width-section">
             <h2 class="section-title">Control y Gestión de Clientes</h2>
             <div class="table-responsive">
                 <div class="table-container">
@@ -524,10 +565,164 @@
         </div>
     </div>
 </div>
+
+<!-- MODAL 1: VISOR DE PAPEL DE ANTECEDENTES (EXCLUSIVO ADMIN) -->
+<div id="modalVisorAdmin"
+     oncontextmenu="return false;"
+     style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.88); z-index: 9999; justify-content: center; align-items: center; padding: 15px; box-sizing: border-box;">
+    <div style="background: white; width: 100%; max-width: 860px; height: 88vh; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.4);">
+        <div style="padding: 14px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <i class="fas fa-user-shield" style="color: #16a34a;"></i>
+                <strong id="visorAdminTitulo" style="color: #0f172a; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Papel de Antecedentes</strong>
+            </div>
+            <button type="button" onclick="cerrarVisorAdmin()" style="border: none; background: #e2e8f0; color: #334155; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; flex-shrink: 0;">&times;</button>
+        </div>
+        <div id="visorAdminPaginas" style="flex: 1; background: #1e293b; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px;"></div>
+    </div>
+</div>
+
+<!-- MODAL 2: ENVIAR CORREO AL MAESTRO -->
+<div id="modalCorreoMaestro"
+     style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); z-index: 9999; justify-content: center; align-items: center; padding: 15px; box-sizing: border-box;">
+    <div style="background: white; width: 100%; max-width: 500px; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3);">
+        <div style="padding: 16px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+            <strong style="color: #0f172a; font-size: 1.05rem;"><i class="fas fa-envelope" style="color: #2563eb;"></i> Enviar correo al maestro</strong>
+            <button type="button" onclick="cerrarModalCorreoMaestro()" style="border: none; background: #e2e8f0; color: #334155; width: 30px; height: 30px; border-radius: 50%; font-size: 1.1rem; cursor: pointer;">&times;</button>
+        </div>
+        <form method="POST" style="padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+            {% csrf_token %}
+            <input type="hidden" name="enviar_correo_maestro" value="1">
+            <input type="hidden" name="maestro_id" id="correoMaestroId">
+
+            <div style="background: #eff6ff; color: #1e40af; padding: 10px 12px; border-radius: 8px; font-size: 0.85rem;">
+                Para: <strong id="correoMaestroNombre"></strong> (<span id="correoMaestroEmail"></span>)
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 5px;">Asunto</label>
+                <input type="text" name="asunto" required placeholder="Ej: Revisión de Papel de Antecedentes en Kuxee"
+                       style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box;">
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 5px;">Mensaje</label>
+                <textarea name="mensaje_correo" rows="5" required placeholder="Escribe aquí el mensaje para el maestro..."
+                          style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; resize: vertical;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px;">
+                <button type="button" onclick="cerrarModalCorreoMaestro()" style="padding: 9px 16px; border: 1px solid #cbd5e1; background: white; border-radius: 8px; cursor: pointer; font-weight: 600;">Cancelar</button>
+                <button type="submit" style="padding: 9px 18px; border: none; background: #2563eb; color: white; border-radius: 8px; cursor: pointer; font-weight: 700;">
+                    <i class="fas fa-paper-plane"></i> Enviar Correo
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
+    if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // Visor de Papel de Antecedentes para el Administrador
+    async function abrirVisorAdmin(proxyUrl, titulo) {
+        const modal = document.getElementById('modalVisorAdmin');
+        const tituloEl = document.getElementById('visorAdminTitulo');
+        const paginasEl = document.getElementById('visorAdminPaginas');
+
+        tituloEl.textContent = titulo;
+        paginasEl.innerHTML = '<div style="color: #cbd5e1; padding: 40px;"><i class="fas fa-spinner fa-spin"></i> Cargando documento...</div>';
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+
+        try {
+            const resp = await fetch(proxyUrl);
+            if (!resp.ok) throw new Error('Error al cargar');
+            const contentType = (resp.headers.get('Content-Type') || '').toLowerCase();
+            const buffer = await resp.arrayBuffer();
+            const bytes = new Uint8Array(buffer.slice(0, 5));
+            const esPdf = (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46);
+
+            if (contentType.includes('pdf') || esPdf) {
+                const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+                paginasEl.innerHTML = '';
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({ scale: 1.5 });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    canvas.style.maxWidth = '100%';
+                    canvas.style.height = 'auto';
+                    canvas.style.borderRadius = '6px';
+                    canvas.style.boxShadow = '0 8px 24px rgba(0,0,0,0.45)';
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+                    paginasEl.appendChild(canvas);
+                }
+            } else {
+                const blob = new Blob([buffer], { type: contentType || 'image/jpeg' });
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(blob);
+                img.style.maxWidth = '100%';
+                img.style.borderRadius = '6px';
+                paginasEl.innerHTML = '';
+                paginasEl.appendChild(img);
+            }
+        } catch (err) {
+            paginasEl.innerHTML = '<div style="color: #fca5a5; padding: 30px;">No se pudo cargar el documento.</div>';
+        }
+    }
+
+    function cerrarVisorAdmin() {
+        document.getElementById('modalVisorAdmin').style.display = 'none';
+        document.getElementById('visorAdminPaginas').innerHTML = '';
+        document.body.style.overflow = '';
+    }
+
+    document.getElementById('modalVisorAdmin').addEventListener('click', function(e) {
+        if (e.target === this) cerrarVisorAdmin();
+    });
+
+    // Modal Enviar Correo al Maestro
+    function abrirModalCorreoMaestro(id, nombre, email) {
+        document.getElementById('correoMaestroId').value = id;
+        document.getElementById('correoMaestroNombre').textContent = nombre;
+        document.getElementById('correoMaestroEmail').textContent = email || 'Sin correo registrado';
+        document.getElementById('modalCorreoMaestro').style.display = 'flex';
+    }
+
+    function cerrarModalCorreoMaestro() {
+        document.getElementById('modalCorreoMaestro').style.display = 'none';
+    }
+
+    document.getElementById('modalCorreoMaestro').addEventListener('click', function(e) {
+        if (e.target === this) cerrarModalCorreoMaestro();
+    });
+
+    // Confirmación con SweetAlert2 para eliminar cuenta de Maestro
+    function confirmarEliminarMaestro(maestroId, username) {
+        Swal.fire({
+            title: '¿Eliminar cuenta de ' + username + '?',
+            text: 'Se eliminará permanentemente su cuenta, perfil, servicios publicados y certificados. Esta acción no se puede deshacer.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Sí, eliminar cuenta',
+            cancelButtonText: 'Cancelar',
+            reverseButtons: true
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById('form-eliminar-maestro-' + maestroId).submit();
+            }
+        });
+    }
+
     // Confirmación personalizada con SweetAlert2 para eliminar reportes
     function confirmarEliminarReporte(reporteId) {
         Swal.fire({
@@ -586,7 +781,7 @@
                 plugins: { 
                     legend: { 
                         display: true, 
-                        position: esMovil ? 'bottom' : 'right', // Abajo en móvil, derecha en PC
+                        position: esMovil ? 'bottom' : 'right',
                         labels: { 
                             font: { size: esMovil ? 11 : 12 },
                             boxWidth: esMovil ? 12 : 15,
@@ -597,7 +792,6 @@
             }
         });
 
-        // Reacomoda dinámicamente la leyenda si giran el teléfono o cambian el tamaño de ventana
         window.addEventListener('resize', function() {
             const nuevaPosicion = window.innerWidth < 768 ? 'bottom' : 'right';
             if (chartOficios.options.plugins.legend.position !== nuevaPosicion) {
@@ -728,9 +922,9 @@
             }
         });
 
-        // Lógica KPI Completitud
+        // Lógica KPI Completitud (contando solo dentro de la tabla de maestros)
         const totalMaestros = {{ maestros_estado|length }};
-        const completos = {{ maestros_estado|length }} > 0 ? document.querySelectorAll('.table-container .badge-completo').length : 0;
+        const completos = {{ maestros_estado|length }} > 0 ? document.querySelectorAll('.maestro-acciones').length > 0 ? Array.from(document.querySelectorAll('table tbody tr')).filter(tr => tr.querySelector('.maestro-acciones') && tr.querySelector('.badge-completo')).length : 0 : 0;
         const porcentaje = totalMaestros > 0 ? Math.round((completos / totalMaestros) * 100) : 0;
         document.getElementById('tasa-completitud').innerText = porcentaje;
     });

@@ -1,5 +1,7 @@
 import re
 import urllib.request
+from django.conf import settings
+from django.core.mail import send_mail
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, get_user_model
 from django.contrib import messages
@@ -1048,6 +1050,48 @@ def panel_admin(request):
             messages.success(request, 'Reporte eliminado correctamente.')
             return redirect('panel_admin')
 
+        # --- ENVIAR CORREO A UN MAESTRO DESDE PANEL ADMIN ---
+        elif 'enviar_correo_maestro' in request.POST:
+            maestro_id = request.POST.get('maestro_id')
+            asunto = request.POST.get('asunto', '').strip()
+            mensaje_correo = request.POST.get('mensaje_correo', '').strip()
+            maestro = get_object_or_404(PerfilMaestro, id=maestro_id)
+
+            if not maestro.usuario.email:
+                messages.error(request, f'El maestro {maestro.usuario.username} no tiene un correo registrado.')
+                return redirect('panel_admin')
+
+            if asunto and mensaje_correo:
+                try:
+                    send_mail(
+                        subject=asunto,
+                        message=mensaje_correo,
+                        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@kuxee.cl'),
+                        recipient_list=[maestro.usuario.email],
+                        fail_silently=False,
+                    )
+                    messages.success(request, f'✅ Correo enviado correctamente a {maestro.usuario.email}.')
+                except Exception as e:
+                    messages.error(request, f'❌ No se pudo enviar el correo: {str(e)}')
+            else:
+                messages.error(request, 'Debes completar el asunto y el mensaje del correo.')
+            return redirect('panel_admin')
+
+        # --- ELIMINAR CUENTA DE MAESTRO DESDE PANEL ADMIN ---
+        elif 'eliminar_cuenta_maestro' in request.POST:
+            maestro_id = request.POST.get('maestro_id')
+            maestro = get_object_or_404(PerfilMaestro, id=maestro_id)
+            usuario_eliminar = maestro.usuario
+
+            if usuario_eliminar.is_superuser:
+                messages.error(request, 'No puedes eliminar una cuenta de superadministrador.')
+                return redirect('panel_admin')
+
+            nombre_eliminado = usuario_eliminar.username
+            usuario_eliminar.delete()
+            messages.success(request, f'🗑️ La cuenta del maestro "{nombre_eliminado}" ha sido eliminada permanentemente.')
+            return redirect('panel_admin')
+
     # =========================================================
     # 1. ESTADÍSTICAS GENERALES Y CÁLCULO DINÁMICO DE TRATOS
     # =========================================================
@@ -1393,11 +1437,18 @@ def notificar_problema(request):
 
 def ver_documento_protegido(request, tipo, obj_id):
     """
-    Sirve el archivo desde Cloudinary hacia el visor PDF.js/Canvas del frontend
-    sin exponer la URL directa ni forzar descarga.
+    Sirve el archivo desde Cloudinary hacia el visor PDF.js/Canvas del frontend.
+    - 'antecedentes': SOLO visible para el superusuario (admin) o el propio maestro dueño.
+    - 'certificado': visible públicamente en modo solo lectura.
     """
     if tipo == 'antecedentes':
         perfil = get_object_or_404(PerfilMaestro, id=obj_id)
+        es_admin_o_dueno = (
+            request.user.is_authenticated and
+            (request.user.is_superuser or request.user == perfil.usuario)
+        )
+        if not es_admin_o_dueno:
+            raise Http404("Documento privado")
         archivo = perfil.papel_antecedentes
     elif tipo == 'certificado':
         cert = get_object_or_404(Certificado, id=obj_id)
