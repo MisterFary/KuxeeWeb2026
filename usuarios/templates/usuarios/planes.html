@@ -55,7 +55,6 @@
     @media (max-width: 850px) {
         .cards-wrapper { gap: 30px; }
         .plan-card { max-width: 450px; }
-        /* Cuando las tarjetas están apiladas verticalmente, quitamos el alto mínimo forzado */
         .plan-desc { min-height: auto; margin-bottom: 24px; }
     }
 
@@ -175,12 +174,13 @@
             <div class="plan-subtitle">Cliente</div>
             <div class="plan-price free">Gratis</div>
             <div class="plan-desc">
-                Navega y contrata servicios. Comisión de trato $9.990.
+                Navega y contrata servicios. Comisión de trato $6.990.
             </div>
             
             <ul class="plan-features">
                 <li><i class="fas fa-check"></i> <span>Busca y contacta maestros</span></li>
                 <li><i class="fas fa-check"></i> <span>Califica los servicios finalizados</span></li>
+                <li><i class="fas fa-check"></i> <span>Comisión por trato realizado: <strong>$6.990</strong></span></li>
             </ul>
 
             {% if user.is_authenticated %}
@@ -198,26 +198,26 @@
             {% endif %}
         </div>
 
-        <!-- PLAN CLIENTE PREMIUM -->
+        <!-- PLAN CLIENTE PLUS -->
         <div class="plan-card pro">
             <div class="badge-recomendado">Recomendado</div>
-            <div class="plan-subtitle">Cliente Kuxee</div>
+            <div class="plan-subtitle">Cliente Plus</div>
             <div class="plan-price">$6.990 <span>/mes</span></div>
             <div class="plan-desc">
-                Publica tus solicitudes para que los maestros te contacten. Comisión de trato preferencial $5.990.
+                Publica tus solicitudes para que los maestros te contacten. Comisión de trato preferencial $4.990.
             </div>
             
             <ul class="plan-features">
                 <li><i class="fas fa-check"></i> <span>Publicar solicitudes con hasta 10 archivos (videos e imágenes)</span></li>
-                <li><i class="fas fa-check"></i> <span>Ahorra en comisiones en todos tus tratos</span></li>
+                <li><i class="fas fa-check"></i> <span>Comisión de trato preferencial de <strong>$4.990</strong> (ahorra en todos tus tratos)</span></li>
             </ul>
 
             {% if user.is_authenticated %}
                 {% if user.es_cliente %}
-                    {% if user.perfil_cliente.plan_actual == 'premium' %}
+                    {% if user.perfil_cliente.plan_actual == 'plus' or user.perfil_cliente.plan_actual == 'premium' %}
                         <button class="btn-plan btn-current" disabled>Tu plan actual</button>
                     {% else %}
-                        <a href="{% url 'pasarela_suscripcion' %}" class="btn-plan btn-blue">Suscribirse a Premium</a>
+                        <a href="{% url 'pasarela_suscripcion' %}" class="btn-plan btn-blue">Suscribirse a Plus</a>
                     {% endif %}
                 {% else %}
                     <button class="btn-plan btn-current" disabled>Solo para Clientes</button>

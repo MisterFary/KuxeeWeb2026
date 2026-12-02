@@ -220,12 +220,12 @@
             {% if trato_pendiente %}
             <div class="trato-banner-top">
                 <div class="trato-banner-texto">
-                    <i class="fas fa-hourglass-half"></i> Trato propuesto: Trato sobre: {{ servicio_activo.titulo }} · Comisión Kuxee: {% if request.user.perfil_cliente.plan_actual == 'premium' %}$5.990{% else %}$6.990{% endif %}
+                    <i class="fas fa-hourglass-half"></i> Trato propuesto: Trato sobre: {{ servicio_activo.titulo }} · Comisión Kuxee: {% if trato_pendiente.cliente.perfil_cliente.plan_actual == 'plus' or trato_pendiente.cliente.perfil_cliente.plan_actual == 'premium' %}$4.990{% else %}$6.990{% endif %}
                 </div>
                 <div class="trato-banner-acciones">
                     {% if user == trato_pendiente.cliente %}
                         <button class="btn-pagar" onclick="procesarTrato('ir_a_pagar')">
-                            <i class="fas fa-credit-card"></i> Pagar ({% if request.user.perfil_cliente.plan_actual == 'premium' %}$5.990{% else %}$6.990{% endif %})
+                            <i class="fas fa-credit-card"></i> Pagar ({% if request.user.perfil_cliente.plan_actual == 'plus' or request.user.perfil_cliente.plan_actual == 'premium' %}$4.990{% else %}$6.990{% endif %})
                         </button>
                     {% else %}
                         <span style="font-size: 0.85rem; font-weight: bold; color: #b45309; display: flex; align-items: center;">
@@ -309,7 +309,7 @@
     const CONTACTO_USERNAME = "{{ contacto_activo.username|default:'' }}";
     const SERVICIO_ID = "{{ servicio_activo.id|default:'' }}";
     
-    const PRECIO_COMISION = "{% if request.user.perfil_cliente.plan_actual == 'premium' %}5.990{% else %}6.990{% endif %}";
+    const PRECIO_COMISION = "{% if request.user.perfil_cliente.plan_actual == 'plus' or request.user.perfil_cliente.plan_actual == 'premium' %}4.990{% else %}6.990{% endif %}";
     
     function validarRutChileno(rutCompleto) {
         if (!/^[0-9]+[-|‐]{1}[0-9kK]{1}$/.test(rutCompleto)) return false;
