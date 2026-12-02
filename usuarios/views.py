@@ -599,9 +599,6 @@ def mis_trabajos(request):
         trato = Trato.objects.filter(id=trato_id, cliente=request.user).first()
 
         if trato and nuevo_estado in ['en_proceso', 'finalizado', 'cancelado', 'pospuesto']:
-            # Validar transiciones permitidas:
-            # - Solo se puede iniciar ('en_proceso') si ya pagó la comisión ('pagado') o estaba 'pospuesto'.
-            # - Solo se puede finalizar ('finalizado') si ya estaba iniciado ('en_proceso').
             transicion_valida = True
             if nuevo_estado == 'en_proceso' and trato.estado not in ['pagado', 'pospuesto']:
                 transicion_valida = False
@@ -689,9 +686,12 @@ def mis_mensajes(request):
             Q(cliente=contacto_activo, maestro=request.user)
         ).first()
 
+        # Solo se considera pagado/activo mientras el trabajo NO haya finalizado.
+        # Una vez finalizado (y evaluado), se habilita nuevamente el botón "Hacer trato"
+        # sin necesidad de borrar ni reiniciar el chat.
         trato_pagado = Trato.objects.filter(
             servicio=servicio_activo,
-            estado__in=['pagado', 'en_proceso', 'finalizado']
+            estado__in=['pagado', 'en_proceso', 'pospuesto']
         ).filter(
             Q(cliente=request.user, maestro=contacto_activo) |
             Q(cliente=contacto_activo, maestro=request.user)
@@ -892,7 +892,6 @@ def gestionar_trato(request):
 
             trato = Trato.objects.filter(servicio=servicio, cliente=request.user, estado='en_espera').first()
             if trato:
-                # Al pagar la comisión pasa a 'pagado' (Pendiente de que el cliente confirme el inicio del trabajo)
                 trato.estado = 'pagado'
                 trato.save()
                 MensajeDirecto.objects.create(
@@ -1421,6 +1420,16 @@ def evaluar_trato(request, trato_id):
             )
             trato.evaluado = True
             trato.save()
+
+            MensajeDirecto.objects.create(
+                remitente=request.user,
+                destinatario=trato.maestro,
+                servicio=trato.servicio,
+                contenido="⭐ El cliente evaluó al maestro. Si desean contratar nuevamente este servicio, pueden iniciar un nuevo trato.",
+                es_sistema=True,
+                tipo_sistema='success'
+            )
+
             messages.success(request, '¡Gracias por evaluar al maestro!')
             return redirect('mis_trabajos')
 
