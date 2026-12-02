@@ -44,6 +44,19 @@ def _es_archivo_documento_valido(archivo):
     return archivo.name.lower().endswith(EXTENSIONES_DOCUMENTOS_PERMITIDAS)
 
 
+def _obtener_comision_cliente(usuario):
+    """
+    Retorna el monto de comisión de Kuxee según el plan del cliente:
+    - $4.990 CLP si el cliente tiene Plan Plus / Premium activo.
+    - $6.990 CLP si el cliente tiene Plan Gratis.
+    """
+    es_plan_pagado = False
+    if hasattr(usuario, 'perfil_cliente'):
+        plan = getattr(usuario.perfil_cliente, 'plan_actual', 'gratis')
+        es_plan_pagado = plan in ('plus', 'premium')
+    return 4990 if es_plan_pagado else 6990
+
+
 # ==========================================
 # FUNCIONES AUXILIARES
 # ==========================================
@@ -176,8 +189,8 @@ def publicar_solicitud(request):
         return redirect('inicio')
 
     perfil = request.user.perfil_cliente
-    if perfil.plan_actual != 'premium':
-        messages.error(request, 'Debes ser Cliente Premium para publicar solicitudes.')
+    if perfil.plan_actual not in ('plus', 'premium'):
+        messages.error(request, 'Debes ser Cliente Plus para publicar solicitudes.')
         return redirect('planes')
 
     if request.method == 'POST':
@@ -773,11 +786,8 @@ def gestionar_trato(request):
 
             trato = Trato.objects.filter(servicio=servicio, cliente=request.user, estado__in=['pendiente', 'en_espera']).first()
 
-            es_premium = False
-            if hasattr(request.user, 'perfil_cliente'):
-                es_premium = request.user.perfil_cliente.plan_actual == 'premium'
-
-            comision_texto = "$5.990" if es_premium else "$9.990"
+            monto_comision = _obtener_comision_cliente(request.user)
+            comision_texto = f"${monto_comision:,}".replace(",", ".")  # "$4.990" (Plus/Premium) o "$6.990" (Gratis)
 
             if not trato:
                 trato = Trato.objects.create(servicio=servicio, cliente=request.user, maestro=contacto, estado='en_espera')
@@ -785,7 +795,7 @@ def gestionar_trato(request):
                     remitente=request.user,
                     destinatario=contacto,
                     servicio=servicio,
-                    contenido=f"El cliente inició un trato. Está pagando la comisión a Kuxee ({comision_texto} CLP).",
+                    contenido=f"🤝 El cliente inició un trato. Está pagando la comisión a Kuxee ({comision_texto} CLP).",
                     es_sistema=True,
                     tipo_sistema='warning'
                 )
@@ -861,7 +871,15 @@ def pasarela_pago(request, trato_id):
     trato = get_object_or_404(Trato, id=trato_id, cliente=request.user)
     if trato.estado == 'pagado':
         return redirect(f"{reverse('mensajes')}?contacto={trato.maestro.username}&servicio={trato.servicio.id}")
-    return render(request, 'usuarios/pasarela_pago.html', {'trato': trato})
+
+    monto_comision = _obtener_comision_cliente(request.user)
+    monto_comision_formateado = f"{monto_comision:,}".replace(",", ".")
+
+    return render(request, 'usuarios/pasarela_pago.html', {
+        'trato': trato,
+        'monto_comision': monto_comision,
+        'monto_comision_formateado': monto_comision_formateado,
+    })
 
 
 # ==========================================
@@ -887,9 +905,9 @@ def procesar_pago_suscripcion(request):
 
         elif hasattr(request.user, 'perfil_cliente'):
             perfil = request.user.perfil_cliente
-            perfil.plan_actual = 'premium'
+            perfil.plan_actual = 'plus'
             perfil.save()
-            messages.success(request, '¡Felicidades! Ahora eres Cliente Premium.')
+            messages.success(request, '¡Felicidades! Ahora eres Cliente Plus.')
             return JsonResponse({'status': 'ok'})
 
     return JsonResponse({'status': 'error'}, status=400)
@@ -1105,10 +1123,7 @@ def panel_admin(request):
     ganancias_tratos_dict = {}
 
     for trato in tratos_exitosos:
-        precio = 9990
-        if hasattr(trato.cliente, 'perfil_cliente'):
-            if trato.cliente.perfil_cliente.plan_actual == 'premium':
-                precio = 5990
+        precio = _obtener_comision_cliente(trato.cliente)  # 4990 (Plus/Premium) o 6990 (Gratis)
 
         ingresos_tratos += precio
 
@@ -1128,7 +1143,7 @@ def panel_admin(request):
     maestros_gratis = PerfilMaestro.objects.filter(plan_actual='gratis').count()
     ingresos_plus = maestros_plus * 9990
 
-    clientes_premium = PerfilCliente.objects.filter(plan_actual='premium').count()
+    clientes_premium = PerfilCliente.objects.filter(plan_actual__in=['plus', 'premium']).count()
     clientes_gratis = PerfilCliente.objects.filter(plan_actual='gratis').count()
     ingresos_premium = clientes_premium * 6990
 
@@ -1136,7 +1151,7 @@ def panel_admin(request):
     maestros_plus_mes = PerfilMaestro.objects.filter(plan_actual='plus', usuario__date_joined__year=now.year, usuario__date_joined__month=now.month).count()
     ingresos_plus_mes = maestros_plus_mes * 9990
 
-    clientes_premium_mes = PerfilCliente.objects.filter(plan_actual='premium', usuario__date_joined__year=now.year, usuario__date_joined__month=now.month).count()
+    clientes_premium_mes = PerfilCliente.objects.filter(plan_actual__in=['plus', 'premium'], usuario__date_joined__year=now.year, usuario__date_joined__month=now.month).count()
     ingresos_premium_mes = clientes_premium_mes * 6990
 
     # Planes SOLO de HOY
@@ -1149,7 +1164,7 @@ def panel_admin(request):
     ingresos_plus_hoy = maestros_plus_hoy * 9990
 
     clientes_premium_hoy = PerfilCliente.objects.filter(
-        plan_actual='premium',
+        plan_actual__in=['plus', 'premium'],
         usuario__date_joined__year=now.year,
         usuario__date_joined__month=now.month,
         usuario__date_joined__day=now.day
@@ -1189,7 +1204,7 @@ def panel_admin(request):
     # Ganancias mensuales
     banners_por_mes = BannerDestacado.objects.exclude(estado='pendiente_pago').annotate(mes=TruncMonth('fecha_pago')).values('mes').annotate(total=Sum('monto_pagado'))
     maestros_plus_historial = PerfilMaestro.objects.filter(plan_actual='plus').annotate(mes=TruncMonth('usuario__date_joined')).values('mes').annotate(total=Count('id'))
-    clientes_premium_historial = PerfilCliente.objects.filter(plan_actual='premium').annotate(mes=TruncMonth('usuario__date_joined')).values('mes').annotate(total=Count('id'))
+    clientes_premium_historial = PerfilCliente.objects.filter(plan_actual__in=['plus', 'premium']).annotate(mes=TruncMonth('usuario__date_joined')).values('mes').annotate(total=Count('id'))
 
     ganancias_dict = {}
     for key, val in ganancias_tratos_dict.items():
