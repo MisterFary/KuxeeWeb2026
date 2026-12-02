@@ -23,7 +23,8 @@
     .trato-meta i { color: #94a3b8; }
     
     /* Badges de Estado */
-    .badge-estado { padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; width: max-content; }
+    .badge-estado { padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: max-content; }
+    .estado-por-iniciar { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
     .estado-proceso { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
     .estado-pospuesto { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
     .estado-finalizado { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
@@ -32,6 +33,8 @@
     /* Botones de Acción */
     .trato-actions { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
     .btn-action { padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; border: none; font-size: 0.95rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; text-decoration: none; text-align: center; }
+    .btn-iniciar { background: #4f46e5; color: white; box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25); }
+    .btn-iniciar:hover { background: #4338ca; }
     .btn-finalizar { background: #10b981; color: white; }
     .btn-finalizar:hover { background: #059669; }
     .btn-posponer { background: #f59e0b; color: white; }
@@ -42,6 +45,7 @@
     .btn-evaluar:hover { background: #ca8a04; }
     .btn-chat { background: white; color: #4f46e5; border: 1px solid #c7d2fe; flex-direction: row; padding: 10px 18px; line-height: normal; font-size: 0.95rem; }
     .btn-chat:hover { background: #f5f3ff; border-color: #a5b4fc; }
+    .info-espera-maestro { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; cursor: default; font-size: 0.88rem; }
 
     /* Estado Vacío */
     .empty-state { text-align: center; padding: 60px 20px; background: white; border-radius: 12px; border: 1px dashed #cbd5e1; }
@@ -67,14 +71,14 @@
         .trato-title { font-size: 1.2rem; text-align: center; }
         .trato-meta { flex-direction: column; align-items: center; gap: 5px; text-align: center; }
         
-        .badge-estado { width: 100%; margin-top: 10px; padding: 8px 12px; }
+        .badge-estado { width: 100%; margin-top: 10px; padding: 8px 12px; box-sizing: border-box; }
 
         .trato-actions { flex-direction: column; width: 100%; gap: 10px; }
         .trato-actions form { width: 100%; margin: 0; }
-        .btn-action { width: 100%; padding: 12px; font-size: 1rem; }
+        .btn-action { width: 100%; padding: 12px; font-size: 1rem; box-sizing: border-box; }
         
         .empty-state { padding: 40px 15px; }
-        .btn-explorar { width: 100%; }
+        .btn-explorar { width: 100%; box-sizing: border-box; }
     }
 </style>
 {% endblock %}
@@ -88,6 +92,7 @@
 
     <div class="tabs-container">
         <a href="?estado=todos" class="tab-pill {% if estado_actual == 'todos' %}active{% endif %}">Todos</a>
+        <a href="?estado=por_iniciar" class="tab-pill {% if estado_actual == 'por_iniciar' %}active{% endif %}">Por iniciar</a>
         <a href="?estado=proceso" class="tab-pill {% if estado_actual == 'proceso' %}active{% endif %}">En proceso</a>
         <a href="?estado=finalizado" class="tab-pill {% if estado_actual == 'finalizado' %}active{% endif %}">Finalizados</a>
         <a href="?estado=cancelado" class="tab-pill {% if estado_actual == 'cancelado' %}active{% endif %}">Pospuestos/Cancelados</a>
@@ -106,12 +111,22 @@
                     <span><i class="far fa-calendar-alt"></i> {{ trato.fecha_creacion|date:"d M Y" }}</span>
                 </div>
                 
-                {% if trato.estado == 'en_proceso' or trato.estado == 'pagado' %}
-                    <div class="badge-estado estado-proceso">En Proceso</div>
+                {% if trato.estado == 'pagado' %}
+                    <div class="badge-estado estado-por-iniciar">
+                        <i class="fas fa-clock"></i> Por iniciar (Comisión pagada)
+                    </div>
+                {% elif trato.estado == 'en_proceso' %}
+                    <div class="badge-estado estado-proceso">
+                        <i class="fas fa-spinner fa-spin"></i> En Proceso
+                    </div>
                 {% elif trato.estado == 'pospuesto' %}
-                    <div class="badge-estado estado-pospuesto">Pospuesto</div>
+                    <div class="badge-estado estado-pospuesto">
+                        <i class="fas fa-pause-circle"></i> Pospuesto
+                    </div>
                 {% elif trato.estado == 'finalizado' %}
-                    <div class="badge-estado estado-finalizado">Finalizado</div>
+                    <div class="badge-estado estado-finalizado">
+                        <i class="fas fa-check-circle"></i> Finalizado
+                    </div>
                 {% else %}
                     <div class="badge-estado estado-cancelado">{{ trato.estado|title }}</div>
                 {% endif %}
@@ -120,8 +135,17 @@
             <div class="trato-actions">
                 <!-- ACCIONES EXCLUSIVAS DEL CLIENTE -->
                 {% if request.user == trato.cliente %}
-                    {% if trato.estado == 'en_proceso' or trato.estado == 'pagado' %}
-                        <form method="POST" style="margin: 0; width: 100%;">
+                    {% if trato.estado == 'pagado' %}
+                        <form method="POST" style="margin: 0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="trato_id" value="{{ trato.id }}">
+                            <input type="hidden" name="nuevo_estado" value="en_proceso">
+                            <button type="submit" class="btn-action btn-iniciar" title="Confirmar que el maestro ya comenzó el trabajo">
+                                <i class="fas fa-play"></i> Iniciar Trabajo
+                            </button>
+                        </form>
+                    {% elif trato.estado == 'en_proceso' %}
+                        <form method="POST" style="margin: 0;">
                             {% csrf_token %}
                             <input type="hidden" name="trato_id" value="{{ trato.id }}">
                             <input type="hidden" name="nuevo_estado" value="pospuesto">
@@ -129,7 +153,7 @@
                                 <i class="fas fa-pause-circle"></i> Posponer
                             </button>
                         </form>
-                        <form method="POST" style="margin: 0; width: 100%;">
+                        <form method="POST" style="margin: 0;">
                             {% csrf_token %}
                             <input type="hidden" name="trato_id" value="{{ trato.id }}">
                             <input type="hidden" name="nuevo_estado" value="finalizado">
@@ -138,7 +162,7 @@
                             </button>
                         </form>
                     {% elif trato.estado == 'pospuesto' %}
-                        <form method="POST" style="margin: 0; width: 100%;">
+                        <form method="POST" style="margin: 0;">
                             {% csrf_token %}
                             <input type="hidden" name="trato_id" value="{{ trato.id }}">
                             <input type="hidden" name="nuevo_estado" value="en_proceso">
@@ -147,7 +171,6 @@
                             </button>
                         </form>
                     {% elif trato.estado == 'finalizado' %}
-                        <!-- NUEVO BOTÓN DE EVALUAR -->
                         {% if not trato.evaluado %}
                             <a href="{% url 'evaluar_trato' trato.id %}" class="btn-action btn-evaluar">
                                 <i class="fas fa-star"></i> Evaluar Maestro
@@ -157,6 +180,13 @@
                                 <i class="fas fa-check"></i> Evaluado
                             </span>
                         {% endif %}
+                    {% endif %}
+                {% else %}
+                    <!-- AVISO PARA EL MAESTRO CUANDO EL CLIENTE AÚN NO MARCA INICIO -->
+                    {% if trato.estado == 'pagado' %}
+                        <span class="btn-action info-espera-maestro">
+                            <i class="fas fa-hourglass-half"></i> Esperando inicio del cliente
+                        </span>
                     {% endif %}
                 {% endif %}
                 
@@ -176,9 +206,12 @@
         <!-- ESTADO VACÍO -->
         <div class="empty-state">
             <i class="fas fa-folder-open"></i>
-            {% if estado_actual == 'proceso' %}
+            {% if estado_actual == 'por_iniciar' %}
+                <h3>No tienes trabajos por iniciar</h3>
+                <p>Cuando pagues la comisión de un trato, aparecerá aquí listo para que confirmes su inicio.</p>
+            {% elif estado_actual == 'proceso' %}
                 <h3>No tienes trabajos en proceso</h3>
-                <p>Aquí verás los servicios que ya pagaste y están siendo realizados.</p>
+                <p>Aquí verás los servicios cuyo inicio ya hayas confirmado.</p>
             {% elif estado_actual == 'finalizado' %}
                 <h3>No tienes trabajos finalizados</h3>
                 <p>Cuando completes un trato con éxito, el registro aparecerá aquí.</p>

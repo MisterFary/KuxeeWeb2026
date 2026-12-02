@@ -599,16 +599,57 @@ def mis_trabajos(request):
         trato = Trato.objects.filter(id=trato_id, cliente=request.user).first()
 
         if trato and nuevo_estado in ['en_proceso', 'finalizado', 'cancelado', 'pospuesto']:
-            trato.estado = nuevo_estado
-            trato.save()
-            messages.success(request, '¡El estado del trabajo se actualizó exitosamente!')
+            # Validar transiciones permitidas:
+            # - Solo se puede iniciar ('en_proceso') si ya pagó la comisión ('pagado') o estaba 'pospuesto'.
+            # - Solo se puede finalizar ('finalizado') si ya estaba iniciado ('en_proceso').
+            transicion_valida = True
+            if nuevo_estado == 'en_proceso' and trato.estado not in ['pagado', 'pospuesto']:
+                transicion_valida = False
+                messages.error(request, 'El trabajo solo puede iniciarse una vez pagada la comisión.')
+            elif nuevo_estado == 'finalizado' and trato.estado != 'en_proceso':
+                transicion_valida = False
+                messages.error(request, 'Debes confirmar primero el inicio del trabajo antes de marcarlo como finalizado.')
+
+            if transicion_valida:
+                trato.estado = nuevo_estado
+                trato.save()
+
+                if nuevo_estado == 'en_proceso':
+                    MensajeDirecto.objects.create(
+                        remitente=request.user,
+                        destinatario=trato.maestro,
+                        servicio=trato.servicio,
+                        contenido="▶️ El cliente ha confirmado el inicio del trabajo.",
+                        es_sistema=True,
+                        tipo_sistema='success'
+                    )
+                    Notificacion.objects.create(
+                        usuario=trato.maestro,
+                        mensaje=f"{request.user.first_name or request.user.username} confirmó el inicio del trabajo '{trato.servicio.titulo}'.",
+                        enlace=reverse('mis_trabajos')
+                    )
+                    messages.success(request, '¡Has confirmado el inicio del trabajo! Ahora figura En Proceso.')
+                elif nuevo_estado == 'finalizado':
+                    MensajeDirecto.objects.create(
+                        remitente=request.user,
+                        destinatario=trato.maestro,
+                        servicio=trato.servicio,
+                        contenido="🏁 El cliente ha marcado el trabajo como finalizado.",
+                        es_sistema=True,
+                        tipo_sistema='success'
+                    )
+                    messages.success(request, '¡Trabajo finalizado exitosamente! Ya puedes evaluar al maestro.')
+                else:
+                    messages.success(request, '¡El estado del trabajo se actualizó exitosamente!')
 
         return redirect(f"{reverse('mis_trabajos')}?estado={estado_actual}")
 
     tratos = Trato.objects.filter(Q(cliente=request.user) | Q(maestro=request.user)).order_by('-fecha_creacion')
 
-    if estado_actual == 'proceso':
-        tratos = tratos.filter(estado__in=['pagado', 'en_proceso'])
+    if estado_actual == 'por_iniciar':
+        tratos = tratos.filter(estado='pagado')
+    elif estado_actual == 'proceso':
+        tratos = tratos.filter(estado='en_proceso')
     elif estado_actual == 'finalizado':
         tratos = tratos.filter(estado='finalizado')
     elif estado_actual == 'cancelado':
@@ -650,7 +691,7 @@ def mis_mensajes(request):
 
         trato_pagado = Trato.objects.filter(
             servicio=servicio_activo,
-            estado='pagado'
+            estado__in=['pagado', 'en_proceso', 'finalizado']
         ).filter(
             Q(cliente=request.user, maestro=contacto_activo) |
             Q(cliente=contacto_activo, maestro=request.user)
@@ -851,13 +892,14 @@ def gestionar_trato(request):
 
             trato = Trato.objects.filter(servicio=servicio, cliente=request.user, estado='en_espera').first()
             if trato:
+                # Al pagar la comisión pasa a 'pagado' (Pendiente de que el cliente confirme el inicio del trabajo)
                 trato.estado = 'pagado'
                 trato.save()
                 MensajeDirecto.objects.create(
                     remitente=request.user,
                     destinatario=contacto,
                     servicio=servicio,
-                    contenido="✅ Trato realizado.",
+                    contenido="✅ Comisión pagada. Coordinen cuándo comenzará el trabajo para que el cliente confirme su inicio en Mis Trabajos.",
                     es_sistema=True,
                     tipo_sistema='success'
                 )
@@ -869,7 +911,7 @@ def gestionar_trato(request):
 @login_required
 def pasarela_pago(request, trato_id):
     trato = get_object_or_404(Trato, id=trato_id, cliente=request.user)
-    if trato.estado == 'pagado':
+    if trato.estado in ['pagado', 'en_proceso', 'finalizado']:
         return redirect(f"{reverse('mensajes')}?contacto={trato.maestro.username}&servicio={trato.servicio.id}")
 
     monto_comision = _obtener_comision_cliente(request.user)
