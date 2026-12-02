@@ -44,6 +44,22 @@ def _es_archivo_documento_valido(archivo):
     return archivo.name.lower().endswith(EXTENSIONES_DOCUMENTOS_PERMITIDAS)
 
 
+def _formatear_comuna(texto):
+    """Convierte valores como 'la_florida' o 'la_florida, puente_alto' en 'La Florida, Puente Alto'."""
+    if not texto:
+        return ''
+    partes = [p.strip().replace('_', ' ').title() for p in texto.split(',') if p.strip()]
+    return ', '.join(partes)
+
+
+def _formatear_oficio(texto):
+    """Convierte valores con guiones bajos como 'gasfiteria_general' en 'Gasfiteria general'."""
+    if not texto:
+        return ''
+    partes = [p.strip().replace('_', ' ').capitalize() for p in texto.split(',') if p.strip()]
+    return ', '.join(partes)
+
+
 def _obtener_comision_cliente(usuario):
     """
     Retorna el monto de comisión de Kuxee según el plan del cliente:
@@ -123,7 +139,10 @@ def lista_maestros(request):
     if oficio:
         maestros = maestros.filter(oficio_principal__icontains=oficio)
     if comuna:
-        maestros = maestros.filter(comuna__icontains=comuna)
+        comuna_limpia = comuna.replace('_', ' ')
+        maestros = maestros.filter(
+            Q(comuna__icontains=comuna) | Q(comuna__icontains=comuna_limpia)
+        )
 
     return render(request, 'usuarios/maestros.html', {
         'maestros': maestros,
@@ -149,7 +168,8 @@ def lista_servicios(request):
     if comunas_seleccionadas:
         query_comunas = Q()
         for c in comunas_seleccionadas:
-            query_comunas |= Q(maestro__comuna__icontains=c)
+            c_limpia = c.replace('_', ' ')
+            query_comunas |= Q(maestro__comuna__icontains=c) | Q(maestro__comuna__icontains=c_limpia)
         servicios = servicios.filter(query_comunas)
 
     return render(request, 'usuarios/servicios.html', {
@@ -173,7 +193,10 @@ def lista_solicitudes(request):
     if oficio and oficio != 'Todos los oficios':
         solicitudes = solicitudes.filter(oficio_requerido__icontains=oficio)
     if comuna and comuna != 'Todas las comunas':
-        solicitudes = solicitudes.filter(cliente__comuna__icontains=comuna)
+        comuna_limpia = comuna.replace('_', ' ')
+        solicitudes = solicitudes.filter(
+            Q(cliente__comuna__icontains=comuna) | Q(cliente__comuna__icontains=comuna_limpia)
+        )
 
     return render(request, 'usuarios/solicitudes.html', {
         'solicitudes': solicitudes,
@@ -228,9 +251,9 @@ def registrar_usuario(request):
         form = RegistroKuxeeForm(request.POST)
         if form.is_valid():
             rol = request.POST.get('rol', 'cliente')
-            comunas_lista = request.POST.getlist('comunas')
+            comunas_lista = [_formatear_comuna(c) for c in request.POST.getlist('comunas') if c.strip()]
             comunas_str = ", ".join(comunas_lista)
-            oficios_lista = request.POST.getlist('oficios')
+            oficios_lista = [_formatear_oficio(o) for o in request.POST.getlist('oficios') if o.strip()]
             oficios_str = ", ".join(oficios_lista)
 
             try:
@@ -299,7 +322,7 @@ def publicar_servicio(request):
             messages.error(request, f'Solo puedes seleccionar hasta {limite_oficios} oficios con tu plan actual.')
             return redirect('publicar_servicio')
 
-        oficio_final = ", ".join(oficios) if isinstance(oficios, list) else oficios
+        oficio_final = ", ".join([_formatear_oficio(o) for o in oficios]) if isinstance(oficios, list) else _formatear_oficio(oficios)
         precio = request.POST.get('precio') or None
         imagenes = request.FILES.getlist('imagenes')
 
@@ -325,6 +348,17 @@ def publicar_servicio(request):
 @login_required
 def mi_perfil(request):
     perfil_maestro = getattr(request.user, 'perfil_maestro', None)
+
+    # Limpiar automáticamente si la cuenta antigua tenía guiones bajos guardados en BD
+    if perfil_maestro and '_' in (perfil_maestro.comuna or ''):
+        perfil_maestro.comuna = _formatear_comuna(perfil_maestro.comuna)
+        perfil_maestro.save(update_fields=['comuna'])
+
+    if hasattr(request.user, 'perfil_cliente'):
+        perfil_cliente = request.user.perfil_cliente
+        if '_' in (perfil_cliente.comuna or ''):
+            perfil_cliente.comuna = _formatear_comuna(perfil_cliente.comuna)
+            perfil_cliente.save(update_fields=['comuna'])
 
     servicios = Servicio.objects.filter(maestro=perfil_maestro) if (request.user.es_maestro and perfil_maestro) else []
     certificados = perfil_maestro.certificados.all().order_by('-fecha_subida') if perfil_maestro else []
@@ -376,7 +410,7 @@ def editar_servicio(request, servicio_id):
         servicio.descripcion = request.POST.get('descripcion')
         oficios = request.POST.getlist('oficios') or request.POST.get('oficio')
         if oficios:
-            servicio.oficio = ", ".join(oficios) if isinstance(oficios, list) else oficios
+            servicio.oficio = ", ".join([_formatear_oficio(o) for o in oficios]) if isinstance(oficios, list) else _formatear_oficio(oficios)
 
         precio = request.POST.get('precio')
         servicio.precio_base = precio if precio else None
@@ -412,7 +446,7 @@ def editar_perfil(request):
         if perfil_maestro:
             perfil = perfil_maestro
             perfil.telefono = request.POST.get('telefono', '').strip()
-            perfil.comuna = request.POST.get('comuna', '').strip()
+            perfil.comuna = _formatear_comuna(request.POST.get('comuna', '').strip())
             perfil.descripcion = request.POST.get('descripcion', '').strip()
 
             # 1. Papel de antecedentes (Obligatorio para considerar perfil completo)
@@ -463,7 +497,7 @@ def editar_perfil(request):
         elif hasattr(usuario, 'perfil_cliente'):
             perfil = usuario.perfil_cliente
             perfil.telefono = request.POST.get('telefono', '').strip()
-            perfil.comuna = request.POST.get('comuna', '').strip()
+            perfil.comuna = _formatear_comuna(request.POST.get('comuna', '').strip())
             perfil.save()
             messages.success(request, '¡Tu perfil ha sido actualizado exitosamente!')
 
@@ -485,6 +519,10 @@ def editar_perfil(request):
 def perfil_publico(request, username):
     maestro_user = get_object_or_404(Usuario, username=username, es_maestro=True)
     perfil = get_object_or_404(PerfilMaestro, usuario=maestro_user)
+
+    if '_' in (perfil.comuna or ''):
+        perfil.comuna = _formatear_comuna(perfil.comuna)
+        perfil.save(update_fields=['comuna'])
 
     servicios = Servicio.objects.filter(maestro=perfil)
     certificados = perfil.certificados.all().order_by('-fecha_subida')

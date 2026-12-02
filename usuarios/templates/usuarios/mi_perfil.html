@@ -156,7 +156,7 @@
                 </div>
                 <div class="profile-details">
                     <div><i class="fas fa-tools"></i> <span class="format-texto">{{ user.perfil_maestro.oficio_principal }}</span></div>
-                    <div><i class="fas fa-map-marker-alt"></i> Disponible en {{ user.perfil_maestro.comuna|default:"Chile" }}</div>
+                    <div><i class="fas fa-map-marker-alt"></i> Disponible en <span class="format-texto">{{ user.perfil_maestro.comuna|default:"Chile" }}</span></div>
                 </div>
             {% else %}
                 <div class="badge-rol">
@@ -167,7 +167,7 @@
                     {% endif %}
                 </div>
                 <div class="profile-details">
-                    <div><i class="fas fa-map-marker-alt"></i> {{ user.perfil_cliente.comuna|default:"Chile" }}</div>
+                    <div><i class="fas fa-map-marker-alt"></i> <span class="format-texto">{{ user.perfil_cliente.comuna|default:"Chile" }}</span></div>
                 </div>
             {% endif %}
             
@@ -487,14 +487,15 @@
         });
     }
 
-    // Formatear textos (Oficios)
+    // Formatear textos (Oficios y Comunas: reemplaza "_" por espacios y capitaliza cada palabra)
     document.addEventListener("DOMContentLoaded", function() {
-        let textosFormatear = document.querySelectorAll('.format-texto');
-        textosFormatear.forEach(elemento => {
-            let texto = elemento.textContent.trim();
-            texto = texto.replace(/_/g, ' ');
-            if(texto.length > 0) {
-                elemento.textContent = texto.charAt(0).toUpperCase() + texto.slice(1);
+        document.querySelectorAll('.format-texto').forEach(elemento => {
+            let texto = elemento.textContent.trim().replace(/_/g, ' ');
+            if (texto.length > 0) {
+                elemento.textContent = texto
+                    .split(' ')
+                    .map(palabra => palabra.charAt(0).toUpperCase() + palabra.slice(1).toLowerCase())
+                    .join(' ');
             }
         });
     });
