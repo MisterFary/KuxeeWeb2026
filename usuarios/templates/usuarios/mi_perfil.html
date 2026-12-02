@@ -134,8 +134,8 @@
                 <span>{% if user.first_name %}{{ user.first_name }} {{ user.last_name }}{% else %}{{ user.username }}{% endif %}</span>
                 {% if user.es_maestro and user.perfil_maestro.plan_actual == 'plus' %}
                     <i class="fas fa-check-circle" style="color: #10b981; font-size: 1.2rem;" title="Maestro Verificado (Plan Plus)"></i>
-                {% elif user.es_cliente and user.perfil_cliente.plan_actual == 'premium' %}
-                    <i class="fas fa-check-circle" style="color: #4f46e5; font-size: 1.2rem;" title="Cliente Kuxee (Premium)"></i>
+                {% elif user.es_cliente and user.perfil_cliente.plan_actual in 'plus,premium' %}
+                    <i class="fas fa-check-circle" style="color: #4f46e5; font-size: 1.2rem;" title="Cliente Plus"></i>
                 {% endif %}
             </h1>
             
@@ -160,8 +160,8 @@
                 </div>
             {% else %}
                 <div class="badge-rol">
-                    {% if user.perfil_cliente.plan_actual == 'premium' %}
-                        <i class="fas fa-crown" style="color: #4f46e5; margin-right: 4px;"></i> Cliente Premium
+                    {% if user.perfil_cliente.plan_actual in 'plus,premium' %}
+                        <i class="fas fa-crown" style="color: #4f46e5; margin-right: 4px;"></i> Cliente Plus
                     {% else %}
                         Cliente Gratis
                     {% endif %}
@@ -237,7 +237,7 @@
             </div>
         </div>
         <p style="margin: 0; font-size: 0.88rem; color: #64748b;">
-            Tu papel de antecedentes y certificados son públicos en tu perfil para dar mayor confianza a tus clientes.
+            Tu papel de antecedentes es privado y solo visible para ti y el equipo de Kuxee. Tus certificados son públicos en tu perfil.
         </p>
 
         <div class="docs-private-grid">
@@ -254,7 +254,7 @@
                             </div>
                         </div>
                     </div>
-                    <a href="{{ perfil_maestro.papel_antecedentes.url }}" target="_blank" rel="noopener" class="btn-doc-link green">
+                    <a href="{% url 'ver_documento_protegido' 'antecedentes' perfil_maestro.id %}" target="_blank" rel="noopener" class="btn-doc-link green">
                         <i class="fas fa-eye"></i> Ver documento
                     </a>
                 </div>
@@ -287,7 +287,7 @@
                             <div style="font-size: 0.8rem; color: #64748b; margin-top: 3px;">Subido el {{ cert.fecha_subida|date:"d/m/Y" }}</div>
                         </div>
                     </div>
-                    <a href="{{ cert.archivo.url }}" target="_blank" rel="noopener" class="btn-doc-link blue">
+                    <a href="{% url 'ver_documento_protegido' 'certificado' cert.id %}" target="_blank" rel="noopener" class="btn-doc-link blue">
                         <i class="fas fa-external-link-alt"></i> Ver certificado
                     </a>
                 </div>
@@ -306,7 +306,7 @@
 
     <div class="services-grid">
         {% for servicio in servicios %}
-            <a href="#" class="service-card">
+            <a href="{% url 'detalle_servicio' servicio.id %}" class="service-card">
                 <div class="service-image-container">
                     <div class="service-controls">
                         <span onclick="event.preventDefault(); window.location.href='{% url 'editar_servicio' servicio.id %}'" class="btn-control" title="Editar">
@@ -357,7 +357,7 @@
         <h2><i class="fas fa-clipboard-list"></i> Mis solicitudes publicadas</h2>
         <div class="plan-badge">
             {{ solicitudes.count }} Solicitudes · 
-            {% if user.perfil_cliente.plan_actual == 'premium' %}Plan Cliente Premium{% else %}Plan Cliente Gratis{% endif %}
+            {% if user.perfil_cliente.plan_actual in 'plus,premium' %}Plan Cliente Plus{% else %}Plan Cliente Gratis{% endif %}
         </div>
     </div>
 
@@ -397,10 +397,10 @@
         {% empty %}
             <div style="grid-column: 1 / -1; background: white; padding: 40px; text-align: center; border-radius: 12px; border: 1px dashed #cbd5e1;">
                 <h3 style="color: #475569;">Aún no has publicado ninguna solicitud</h3>
-                {% if user.perfil_cliente.plan_actual == 'premium' %}
+                {% if user.perfil_cliente.plan_actual in 'plus,premium' %}
                     <p style="color: #64748b; margin-bottom: 20px;">Usa el botón flotante (+) para crear tu primera solicitud.</p>
                 {% else %}
-                    <p style="color: #64748b; margin-bottom: 20px;">Debes ser Cliente Premium para publicar solicitudes.</p>
+                    <p style="color: #64748b; margin-bottom: 20px;">Debes ser Cliente Plus para publicar solicitudes.</p>
                     <a href="{% url 'planes' %}" class="btn-action" style="display: inline-block;">Ver Planes</a>
                 {% endif %}
             </div>

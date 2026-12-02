@@ -946,7 +946,7 @@ def procesar_pago_suscripcion(request):
 
         elif hasattr(request.user, 'perfil_cliente'):
             perfil = request.user.perfil_cliente
-            perfil.plan_actual = 'plus'
+            perfil.plan_actual = 'premium'
             perfil.save()
             messages.success(request, '¡Felicidades! Ahora eres Cliente Plus.')
             return JsonResponse({'status': 'ok'})

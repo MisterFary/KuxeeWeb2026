@@ -20,6 +20,7 @@
         border: 1px solid #cbd5e1; 
         border-radius: 8px; 
         font-size: 1rem;
+        box-sizing: border-box;
         transition: border-color 0.3s;
     }
     .form-control:focus {
@@ -40,6 +41,9 @@
         cursor: pointer; 
         transition: background 0.3s;
     }
+    .btn-pagar:hover:not(:disabled) {
+        background: #059669;
+    }
     .btn-pagar:disabled { 
         background: #94a3b8; 
         cursor: not-allowed; 
@@ -55,6 +59,9 @@
         font-weight: bold; 
         cursor: pointer; 
         margin-top: 15px; 
+    }
+    .btn-cancelar:hover {
+        background: #e2e8f0;
     }
     .secure-badge {
         display: flex;
@@ -74,7 +81,7 @@
     <h2 style="text-align: center; color: #1e293b; margin-bottom: 5px;">Kuxee Pagos</h2>
     
     {% if user.es_cliente %}
-        <p style="text-align: center; color: #64748b; margin-bottom: 20px;">Suscripción Cliente Kuxee</p>
+        <p style="text-align: center; color: #64748b; margin-bottom: 20px;">Suscripción Cliente Plus</p>
     {% else %}
         <p style="text-align: center; color: #64748b; margin-bottom: 20px;">Suscripción Maestro Plus</p>
     {% endif %}
@@ -128,29 +135,29 @@
 <script>
     {% if user.es_cliente %}
         const textoBoton = 'Pagar $6.990 y Activar';
-        const mensajeExito = '¡Felicidades! Ahora eres Cliente Premium. Tus beneficios ya están activos.';
+        const mensajeExito = '¡Felicidades! Ahora eres Cliente Plus. Tus beneficios ya están activos.';
     {% else %}
         const textoBoton = 'Pagar $9.990 y Activar';
         const mensajeExito = '¡Felicidades! Ahora eres Maestro Plus. Tus beneficios ya están activos.';
     {% endif %}
 
     // Máscara para la tarjeta (agrega espacios automáticamente)
-    document.getElementById('tarjeta').addEventListener('input', function (e) {
+    document.getElementById('tarjeta').addEventListener('input', function () {
         this.value = this.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
     });
 
     // Máscara para el vencimiento (agrega el / automáticamente)
-    document.getElementById('vencimiento').addEventListener('input', function (e) {
+    document.getElementById('vencimiento').addEventListener('input', function () {
         let val = this.value.replace(/\D/g, '');
         if (val.length >= 3) {
-            this.value = val.slice(0,2) + '/' + val.slice(2,4);
+            this.value = val.slice(0, 2) + '/' + val.slice(2, 4);
         } else {
             this.value = val;
         }
     });
 
     // Máscara para CVV (solo números)
-    document.getElementById('cvv').addEventListener('input', function (e) {
+    document.getElementById('cvv').addEventListener('input', function () {
         this.value = this.value.replace(/\D/g, '');
     });
 
@@ -158,12 +165,13 @@
     document.getElementById('pago-form').addEventListener('submit', function(e) {
         e.preventDefault();
         const btn = document.getElementById('btn-submit');
+        const formElement = this;
+
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando pago con el banco...';
 
-        // Retraso de 2 segundos para simular la pasarela real (como hicimos en los tratos)
         setTimeout(() => {
-            const formData = new FormData(this);
+            const formData = new FormData(formElement);
             fetch("{% url 'procesar_pago_suscripcion' %}", {
                 method: 'POST',
                 body: formData,
@@ -186,6 +194,11 @@
                     btn.disabled = false;
                     btn.innerHTML = textoBoton;
                 }
+            })
+            .catch(() => {
+                Swal.fire('Error', 'No se pudo conectar con el servidor. Intenta nuevamente.', 'error');
+                btn.disabled = false;
+                btn.innerHTML = textoBoton;
             });
         }, 2000); 
     });

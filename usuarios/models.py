@@ -17,6 +17,7 @@ class Usuario(AbstractUser):
     def __str__(self):
         return self.username
 
+
 # ==========================================
 # PERFILES
 # ==========================================
@@ -25,13 +26,18 @@ class PerfilCliente(models.Model):
     telefono = models.CharField(max_length=20, blank=True)
     comuna = models.CharField(max_length=100, blank=True)
     plan_actual = models.CharField(
-        max_length=20, 
-        choices=[('gratis', 'Gratis'), ('premium', 'Premium')], 
+        max_length=20,
+        choices=[('gratis', 'Gratis'), ('plus', 'Cliente Plus'), ('premium', 'Cliente Plus / Premium')],
         default='gratis'
     )
 
+    @property
+    def es_plus(self):
+        return self.plan_actual in ('plus', 'premium')
+
     def __str__(self):
         return self.usuario.username
+
 
 class PerfilMaestro(models.Model):
     usuario = models.OneToOneField(Usuario, on_delete=models.CASCADE, related_name='perfil_maestro')
@@ -47,8 +53,8 @@ class PerfilMaestro(models.Model):
     )
     fecha_antecedentes = models.DateTimeField(blank=True, null=True)
     plan_actual = models.CharField(
-        max_length=20, 
-        choices=[('gratis', 'Gratis'), ('plus', 'Plus')], 
+        max_length=20,
+        choices=[('gratis', 'Gratis'), ('plus', 'Plus')],
         default='gratis'
     )
 
@@ -72,6 +78,7 @@ class PerfilMaestro(models.Model):
     def __str__(self):
         return self.usuario.username
 
+
 class Certificado(models.Model):
     maestro = models.ForeignKey(PerfilMaestro, on_delete=models.CASCADE, related_name='certificados')
     titulo = models.CharField(max_length=100)
@@ -80,6 +87,7 @@ class Certificado(models.Model):
 
     def __str__(self):
         return f"{self.titulo} - {self.maestro.usuario.username}"
+
 
 # ==========================================
 # SERVICIOS
@@ -93,13 +101,11 @@ class Servicio(models.Model):
     imagen_portada = models.ImageField(upload_to='servicios/', blank=True, null=True)
     fecha_publicacion = models.DateTimeField(auto_now_add=True)
     activo = models.BooleanField(default=True)
-    
+
     # Campo para los likes
     likes = models.ManyToManyField(Usuario, related_name='servicios_likeados', blank=True)
 
-    # ==========================================
-    # NUEVO CAMPO JSONB PARA POSTGRESQL
-    # ==========================================
+    # Campo JSONB para PostgreSQL
     detalles_tecnicos = models.JSONField(default=dict, blank=True, null=True)
 
     def total_likes(self):
@@ -108,8 +114,9 @@ class Servicio(models.Model):
     def __str__(self):
         return self.titulo
 
+
 # ==========================================
-# SOLICITUDES DE CLIENTES (PLAN PREMIUM)
+# SOLICITUDES DE CLIENTES (PLAN CLIENTE PLUS)
 # ==========================================
 class SolicitudCliente(models.Model):
     cliente = models.ForeignKey(PerfilCliente, on_delete=models.CASCADE, related_name='solicitudes')
@@ -122,12 +129,14 @@ class SolicitudCliente(models.Model):
     def __str__(self):
         return f"{self.titulo} - {self.cliente.usuario.username}"
 
+
 class ArchivoSolicitud(models.Model):
     solicitud = models.ForeignKey(SolicitudCliente, on_delete=models.CASCADE, related_name='archivos')
     archivo = models.FileField(upload_to='solicitudes_archivos/')
-    
+
     def __str__(self):
         return f"Archivo para: {self.solicitud.titulo}"
+
 
 # ==========================================
 # INTERACCIONES Y COMUNICACIÓN
@@ -142,6 +151,7 @@ class Comentario(models.Model):
     def __str__(self):
         return f'Comentario de {self.autor.username} en {self.servicio.titulo}'
 
+
 class Notificacion(models.Model):
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='notificaciones')
     comentario = models.ForeignKey(Comentario, on_delete=models.CASCADE, null=True, blank=True)
@@ -152,6 +162,7 @@ class Notificacion(models.Model):
 
     def __str__(self):
         return f'Notificación para {self.usuario.username}'
+
 
 class MensajeDirecto(models.Model):
     remitente = models.ForeignKey(Usuario, related_name='mensajes_enviados', on_delete=models.CASCADE)
@@ -165,6 +176,7 @@ class MensajeDirecto(models.Model):
 
     def __str__(self):
         return f'De {self.remitente} a {self.destinatario}'
+
 
 # ==========================================
 # TRATOS Y PAGOS
@@ -190,6 +202,7 @@ class Trato(models.Model):
     def __str__(self):
         return f"Trato: {self.servicio.titulo} - {self.cliente.username}"
 
+
 # ==========================================
 # ESTADÍSTICAS
 # ==========================================
@@ -198,6 +211,7 @@ class ContadorVisitas(models.Model):
 
     def __str__(self):
         return f"Visitas totales: {self.visitas}"
+
 
 class BannerDestacado(models.Model):
     ESTADOS = (
@@ -212,14 +226,14 @@ class BannerDestacado(models.Model):
     foto_referencia = models.ImageField(upload_to='banners_referencia/', blank=True, null=True)
     usar_foto_perfil = models.BooleanField(default=False)
     detalles_diseno = models.TextField(max_length=500, blank=True)
-    
+
     # Guardar el dinero pagado
     monto_pagado = models.IntegerField(default=0)
-    
+
     # Textos para el carrusel
     titulo_banner = models.CharField(max_length=100, blank=True)
     texto_banner = models.TextField(max_length=200, blank=True)
-    
+
     # Control administrativo
     estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente_pago')
     imagen_final_banner = models.ImageField(upload_to='banners_oficiales/', blank=True, null=True)
@@ -238,6 +252,7 @@ class BannerDestacado(models.Model):
         if self.estado == 'activo' and self.fecha_expiracion:
             return timezone.now() < self.fecha_expiracion
         return False
+
 
 # ==========================================
 # RESEÑAS Y CALIFICACIONES
