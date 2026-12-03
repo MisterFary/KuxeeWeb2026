@@ -6,8 +6,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, get_user_model
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Q, Count, Sum, Avg
-from django.db.models.functions import TruncDay, TruncMonth
+from django.db.models import Q, Count, Sum, Avg, OuterRef, Subquery, IntegerField, FloatField
+from django.db.models.functions import TruncDay, TruncMonth, Coalesce
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.cache import cache
 from django.http import JsonResponse, HttpResponse, Http404
@@ -73,6 +73,37 @@ def _obtener_comision_cliente(usuario):
     return 4990 if es_plan_pagado else 6990
 
 
+def _anotar_estadisticas_maestros(queryset):
+    """
+    Agrega promedio_calificacion, total_resenas y total_tratos a cada PerfilMaestro
+    y ordena por mejores reseñas y mayor cantidad de tratos realizados.
+    """
+    subquery_promedio = Resena.objects.filter(
+        maestro=OuterRef('usuario')
+    ).values('maestro').annotate(
+        promedio=Avg('calificacion')
+    ).values('promedio')[:1]
+
+    subquery_total_resenas = Resena.objects.filter(
+        maestro=OuterRef('usuario')
+    ).values('maestro').annotate(
+        total=Count('id')
+    ).values('total')[:1]
+
+    subquery_total_tratos = Trato.objects.filter(
+        maestro=OuterRef('usuario'),
+        estado='finalizado'
+    ).values('maestro').annotate(
+        total=Count('id')
+    ).values('total')[:1]
+
+    return queryset.annotate(
+        promedio_calificacion=Coalesce(Subquery(subquery_promedio, output_field=FloatField()), 0.0),
+        total_resenas=Coalesce(Subquery(subquery_total_resenas, output_field=IntegerField()), 0),
+        total_tratos=Coalesce(Subquery(subquery_total_tratos, output_field=IntegerField()), 0),
+    ).order_by('-promedio_calificacion', '-total_tratos', '-id')
+
+
 # ==========================================
 # FUNCIONES AUXILIARES
 # ==========================================
@@ -120,7 +151,8 @@ def inicio(request):
             'mensaje': mensaje
         })
 
-    maestros = PerfilMaestro.objects.select_related('usuario').order_by('-id')[:6]
+    maestros_base = PerfilMaestro.objects.select_related('usuario').all()
+    maestros = _anotar_estadisticas_maestros(maestros_base)[:6]
     servicios = Servicio.objects.select_related('maestro__usuario').order_by('-fecha_publicacion')[:6]
 
     return render(request, 'usuarios/index.html', {
@@ -132,7 +164,9 @@ def inicio(request):
 
 
 def lista_maestros(request):
-    maestros = PerfilMaestro.objects.select_related('usuario').all().order_by('-id')
+    maestros_base = PerfilMaestro.objects.select_related('usuario').all()
+    maestros = _anotar_estadisticas_maestros(maestros_base)
+
     oficio = request.GET.get('oficio')
     comuna = request.GET.get('comuna')
 
