@@ -325,6 +325,19 @@
                         {{ servicio.maestro.usuario.username|title }}
                     {% endif %}
                 </div>
+
+                <div class="servicio-footer-row" style="color: {% if servicio.total_tratos > 0 %}#059669{% else %}#64748b{% endif %}; font-weight: {% if servicio.total_tratos > 0 %}bold{% else %}normal{% endif %};">
+                    <i class="fas fa-handshake"></i>
+                    <span>
+                        {% if servicio.total_tratos == 1 %}
+                            1 trato realizado
+                        {% elif servicio.total_tratos > 1 %}
+                            {{ servicio.total_tratos }} tratos realizados
+                        {% else %}
+                            Sin tratos aún
+                        {% endif %}
+                    </span>
+                </div>
             </div>
             
         </div>

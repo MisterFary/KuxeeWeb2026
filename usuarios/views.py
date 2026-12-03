@@ -104,6 +104,23 @@ def _anotar_estadisticas_maestros(queryset):
     ).order_by('-promedio_calificacion', '-total_tratos', '-id')
 
 
+def _anotar_estadisticas_servicios(queryset):
+    """
+    Agrega total_tratos (trabajos finalizados) a cada Servicio
+    y ordena dejando primero el servicio con más trabajos realizados.
+    """
+    subquery_tratos_servicio = Trato.objects.filter(
+        servicio=OuterRef('pk'),
+        estado='finalizado'
+    ).values('servicio').annotate(
+        total=Count('id')
+    ).values('total')[:1]
+
+    return queryset.annotate(
+        total_tratos=Coalesce(Subquery(subquery_tratos_servicio, output_field=IntegerField()), 0)
+    ).order_by('-total_tratos', '-fecha_publicacion')
+
+
 # ==========================================
 # FUNCIONES AUXILIARES
 # ==========================================
@@ -153,7 +170,9 @@ def inicio(request):
 
     maestros_base = PerfilMaestro.objects.select_related('usuario').all()
     maestros = _anotar_estadisticas_maestros(maestros_base)[:6]
-    servicios = Servicio.objects.select_related('maestro__usuario').order_by('-fecha_publicacion')[:6]
+
+    servicios_base = Servicio.objects.select_related('maestro__usuario').all()
+    servicios = _anotar_estadisticas_servicios(servicios_base)[:6]
 
     return render(request, 'usuarios/index.html', {
         'maestros': maestros,
@@ -188,7 +207,8 @@ def lista_maestros(request):
 
 
 def lista_servicios(request):
-    servicios = Servicio.objects.select_related('maestro__usuario').order_by('-fecha_publicacion')
+    servicios_base = Servicio.objects.select_related('maestro__usuario').all()
+    servicios = _anotar_estadisticas_servicios(servicios_base)
 
     oficios_seleccionados = request.GET.getlist('oficio')
     comunas_seleccionadas = request.GET.getlist('comuna')
