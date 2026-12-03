@@ -67,7 +67,8 @@
 
     .service-content { padding: 20px; flex-grow: 1; display: flex; flex-direction: column; }
     .service-title { font-weight: bold; color: var(--kuxee-dark); font-size: 1.1rem; margin: 0 0 10px 0; }
-    .service-tag { color: var(--kuxee-blue); font-size: 0.85rem; font-weight: bold; margin-bottom: 15px; display: flex; align-items: center; gap: 5px; }
+    .service-tag { color: var(--kuxee-blue); font-size: 0.85rem; font-weight: bold; margin-bottom: 10px; display: flex; align-items: center; gap: 5px; }
+    .service-tratos-row { font-size: 0.82rem; margin-bottom: 15px; display: flex; align-items: center; gap: 6px; }
     .service-price { margin-top: auto; display: inline-block; background: #fffbeb; color: #d97706; padding: 6px 12px; border-radius: 6px; font-size: 0.85rem; font-weight: bold; align-self: flex-start;}
 
     /* =========================================
@@ -333,6 +334,19 @@
                     <h3 class="service-title">{{ servicio.titulo }}</h3>
                     <div class="service-tag"><i class="fas fa-tag"></i> <span class="format-texto">{{ servicio.oficio }}</span></div>
                     
+                    <div class="service-tratos-row" style="color: {% if servicio.total_tratos > 0 %}#059669{% else %}#64748b{% endif %}; font-weight: {% if servicio.total_tratos > 0 %}bold{% else %}normal{% endif %};">
+                        <i class="fas fa-handshake"></i>
+                        <span>
+                            {% if servicio.total_tratos == 1 %}
+                                1 trato realizado
+                            {% elif servicio.total_tratos > 1 %}
+                                {{ servicio.total_tratos }} tratos realizados
+                            {% else %}
+                                Sin tratos aún
+                            {% endif %}
+                        </span>
+                    </div>
+
                     <div style="margin-top: auto;">
                         {% if servicio.precio_base %}
                             <div class="service-price">Desde ${{ servicio.precio_base }}</div>
