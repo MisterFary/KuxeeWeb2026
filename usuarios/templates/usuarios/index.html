@@ -120,7 +120,10 @@
             {% if banners %}
                 <div class="carousel-container" style="position: relative; width: 100%; height: 100%; min-height: inherit; overflow: hidden;">
                     {% for b in banners %}
-                        <div class="carousel-slide" style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; opacity: {% if forloop.first %}1{% else %}0{% endif %}; transition: opacity 0.5s ease-in-out; z-index: {% if forloop.first %}1{% else %}0{% endif %};">
+                        <a href="{% if user.is_authenticated and user.username == b.usuario.username %}{% url 'mi_perfil' %}{% else %}{% url 'perfil_publico' b.usuario.username %}{% endif %}"
+                           class="carousel-slide"
+                           title="Ver perfil de {{ b.usuario.first_name|default:b.usuario.username|title }}"
+                           style="display: block; text-decoration: none; width: 100%; height: 100%; position: absolute; top: 0; left: 0; opacity: {% if forloop.first %}1{% else %}0{% endif %}; transition: opacity 0.5s ease-in-out; z-index: {% if forloop.first %}1{% else %}0{% endif %}; pointer-events: {% if forloop.first %}auto{% else %}none{% endif %}; cursor: pointer;">
                             
                             {% if b.imagen_final_banner %}
                                 <img src="{{ b.imagen_final_banner.url }}" style="width: 100%; height: 100%; object-fit: cover;" alt="Banner Publicitario">
@@ -134,12 +137,12 @@
                             </div>
                             {% endif %}
 
-                        </div>
+                        </a>
                     {% endfor %}
                     
                     {% if banners|length > 1 %}
-                        <button onclick="moverCarrusel(-1)" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.6); color: white; border: none; width: 35px; height: 35px; cursor: pointer; border-radius: 50%; z-index: 10; font-size: 1rem; display: flex; align-items: center; justify-content: center;">&#10094;</button>
-                        <button onclick="moverCarrusel(1)" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.6); color: white; border: none; width: 35px; height: 35px; cursor: pointer; border-radius: 50%; z-index: 10; font-size: 1rem; display: flex; align-items: center; justify-content: center;">&#10095;</button>
+                        <button type="button" onclick="moverCarrusel(-1)" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.6); color: white; border: none; width: 35px; height: 35px; cursor: pointer; border-radius: 50%; z-index: 10; font-size: 1rem; display: flex; align-items: center; justify-content: center;">&#10094;</button>
+                        <button type="button" onclick="moverCarrusel(1)" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.6); color: white; border: none; width: 35px; height: 35px; cursor: pointer; border-radius: 50%; z-index: 10; font-size: 1rem; display: flex; align-items: center; justify-content: center;">&#10095;</button>
                         
                         <div style="position: absolute; bottom: 15px; right: 15px; display: flex; gap: 6px; z-index: 10;">
                             {% for b in banners %}
@@ -493,13 +496,18 @@
 
     function mostrarSlide(n) {
         if (!slides.length) return;
-        slides.forEach(s => { s.style.opacity = "0"; s.style.zIndex = "0"; });
+        slides.forEach(s => {
+            s.style.opacity = "0";
+            s.style.zIndex = "0";
+            s.style.pointerEvents = "none";
+        });
         dots.forEach(d => d.style.backgroundColor = "rgba(255,255,255,0.5)");
         slideIndex = n;
         if (slideIndex >= slides.length) slideIndex = 0;
         if (slideIndex < 0) slideIndex = slides.length - 1;
         slides[slideIndex].style.opacity = "1";
         slides[slideIndex].style.zIndex = "1";
+        slides[slideIndex].style.pointerEvents = "auto";
         if(dots.length) dots[slideIndex].style.backgroundColor = "#fbbf24";
     }
 
